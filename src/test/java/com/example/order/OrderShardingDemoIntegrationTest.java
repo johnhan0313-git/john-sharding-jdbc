@@ -5,6 +5,7 @@ import com.example.order.entity.StorageTier;
 import com.example.order.service.ArchiveService;
 import com.example.order.service.OrderQueryService;
 import com.example.order.service.OrderWriteService;
+import org.junit.jupiter.api.BeforeAll;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.context.SpringBootTest;
@@ -16,6 +17,11 @@ import static org.assertj.core.api.Assertions.assertThat;
 
 @SpringBootTest
 class OrderShardingDemoIntegrationTest {
+
+    @BeforeAll
+    static void initSchema() {
+        com.example.order.config.PhysicalSchemaInitializer.initAll();
+    }
 
     @Autowired
     private OrderWriteService orderWriteService;
@@ -34,7 +40,7 @@ class OrderShardingDemoIntegrationTest {
         assertThat(order.getOrderId()).isPositive();
 
         var routing = orderQueryService.explainRouting(order.getOrderId());
-        assertThat(routing).containsKeys("gene", "geneDb", "geneTable");
+        assertThat(routing).containsKeys("gene", "mainTable", "routeTable");
 
         List<?> buyerList = orderQueryService.listBuyerOrders(10001L, null, 10);
         assertThat(buyerList).isNotEmpty();

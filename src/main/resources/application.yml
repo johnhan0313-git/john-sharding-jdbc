@@ -1,9 +1,6 @@
 spring:
   application:
     name: john-sharding-jdbc
-  autoconfigure:
-    exclude:
-      - org.springframework.boot.autoconfigure.jdbc.DataSourceAutoConfiguration
 
 server:
   port: 8080
@@ -11,4 +8,3 @@ server:
 logging:
   level:
     com.example.order: INFO
-    org.apache.shardingsphere: INFO

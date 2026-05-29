@@ -2,8 +2,8 @@ package com.example.order.mapper;
 
 import com.example.order.entity.OrderRoute;
 import com.example.order.entity.StorageTier;
+import com.example.order.sharding.ShardJdbcSupport;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
@@ -14,7 +14,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class OrderRouteRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final ShardJdbcSupport jdbc;
 
     private static final RowMapper<OrderRoute> ROW_MAPPER = (rs, rowNum) -> OrderRoute.builder()
             .orderId(rs.getLong("order_id"))
@@ -27,8 +27,8 @@ public class OrderRouteRepository {
             .build();
 
     public void upsert(OrderRoute route) {
-        jdbcTemplate.update("""
-                MERGE INTO order_route (order_id, buyer_id, seller_id, storage_tier, main_loc, cold_uri, updated_at)
+        jdbc.updateOrderRoute(route.getOrderId(), """
+                MERGE INTO %s (order_id, buyer_id, seller_id, storage_tier, main_loc, cold_uri, updated_at)
                 KEY (order_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?)
                 """,
@@ -42,12 +42,11 @@ public class OrderRouteRepository {
     }
 
     public Optional<OrderRoute> findByOrderId(long orderId) {
-        return jdbcTemplate.query("""
+        return jdbc.queryOrderRoute(orderId, ROW_MAPPER, """
                         SELECT order_id, buyer_id, seller_id, storage_tier, main_loc, cold_uri, updated_at
-                        FROM order_route
+                        FROM %s
                         WHERE order_id = ?
                         """,
-                ROW_MAPPER,
                 orderId).stream().findFirst();
     }
 }

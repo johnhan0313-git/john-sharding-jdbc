@@ -2,8 +2,8 @@ package com.example.order.mapper;
 
 import com.example.order.entity.BuyerOrderIndex;
 import com.example.order.entity.StorageTier;
+import com.example.order.sharding.ShardJdbcSupport;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
@@ -14,7 +14,7 @@ import java.util.List;
 @RequiredArgsConstructor
 public class BuyerOrderIndexRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final ShardJdbcSupport jdbc;
 
     private static final RowMapper<BuyerOrderIndex> ROW_MAPPER = (rs, rowNum) -> BuyerOrderIndex.builder()
             .buyerId(rs.getLong("buyer_id"))
@@ -28,8 +28,8 @@ public class BuyerOrderIndexRepository {
             .build();
 
     public void upsert(BuyerOrderIndex index) {
-        jdbcTemplate.update("""
-                MERGE INTO buyer_order_index
+        jdbc.updateBuyer(index.getBuyerId(), """
+                MERGE INTO %s
                 (buyer_id, order_id, status, item_title, item_pic, total_amount, index_tier, create_time)
                 KEY (buyer_id, order_id)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?)
@@ -45,28 +45,32 @@ public class BuyerOrderIndexRepository {
     }
 
     public List<BuyerOrderIndex> listByCursor(long buyerId, String status, int limit) {
-        String sql = """
-                SELECT buyer_id, order_id, status, item_title, item_pic, total_amount, index_tier, create_time
-                FROM buyer_order_index
-                WHERE buyer_id = ?
-                """;
         if (status != null && !status.isBlank()) {
-            sql += " AND status = ?";
-            return jdbcTemplate.query(sql + " ORDER BY create_time DESC, order_id DESC LIMIT ?",
-                    ROW_MAPPER, buyerId, status, limit);
+            return jdbc.queryBuyer(buyerId, ROW_MAPPER, """
+                            SELECT buyer_id, order_id, status, item_title, item_pic, total_amount, index_tier, create_time
+                            FROM %s
+                            WHERE buyer_id = ? AND status = ?
+                            ORDER BY create_time DESC, order_id DESC
+                            LIMIT ?
+                            """,
+                    buyerId, status, limit);
         }
-        return jdbcTemplate.query(sql + " ORDER BY create_time DESC, order_id DESC LIMIT ?",
-                ROW_MAPPER, buyerId, limit);
+        return jdbc.queryBuyer(buyerId, ROW_MAPPER, """
+                        SELECT buyer_id, order_id, status, item_title, item_pic, total_amount, index_tier, create_time
+                        FROM %s
+                        WHERE buyer_id = ?
+                        ORDER BY create_time DESC, order_id DESC
+                        LIMIT ?
+                        """,
+                buyerId, limit);
     }
 
     public void delete(long buyerId, long orderId) {
-        jdbcTemplate.update("DELETE FROM buyer_order_index WHERE buyer_id = ? AND order_id = ?",
-                buyerId, orderId);
+        jdbc.updateBuyer(buyerId, "DELETE FROM %s WHERE buyer_id = ? AND order_id = ?", buyerId, orderId);
     }
 
     public void updateTier(long buyerId, long orderId, StorageTier tier) {
-        jdbcTemplate.update("""
-                UPDATE buyer_order_index SET index_tier = ? WHERE buyer_id = ? AND order_id = ?
-                """, tier.name(), buyerId, orderId);
+        jdbc.updateBuyer(buyerId, "UPDATE %s SET index_tier = ? WHERE buyer_id = ? AND order_id = ?",
+                tier.name(), buyerId, orderId);
     }
 }

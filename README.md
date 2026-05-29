@@ -1,6 +1,6 @@
 # john-sharding-jdbc
 
-订单域分库分表示例：**基因法 order_id**、**buyer/seller 索引投影**、**order_route 路由**、**热温冷归档**。
+订单域分库分表 **可运行 Demo**：基因法 `order_id`、buyer/seller **索引投影**、`order_route` **路由表**、**热温冷归档**。
 
 ## 架构
 
@@ -15,17 +15,17 @@ order_route ← 基因分片 order_id    seller_order_index ← seller_id 分片
 买家列表  → buyer_order_index（必须带 buyer_id）
 卖家列表  → seller_order_index（必须带 seller_id）
 订单详情  → order_route 定 tier → main / 冷存
-基因定位  → 从 order_id 低位解码库表（热数据可不查 route）
+基因定位  → 从 order_id 低位解码库表
 ```
 
 ## 技术栈
 
-- Java 17
-- Spring Boot 3.2
-- ShardingSphere JDBC 5.5
-- H2（内存库，6 个物理数据源：2 order + 2 buyer + 2 seller）
+- Java 17 + Spring Boot 2.7
+- H2 内存库（6 物理数据源：2 order + 2 buyer + 2 seller）
+- **路由层**：`PhysicalDataSourceRegistry` + `ShardJdbcSupport`（与 ShardingSphere 规则一致）
+- **生产对照**：`src/main/resources/sharding.yaml`（ShardingSphere 5.x 配置参考，算法逻辑同 `OrderGeneConstants`）
 
-## 分片规则（Demo）
+## 分片规则
 
 | 逻辑表 | 分片键 | 算法 |
 |--------|--------|------|
@@ -34,11 +34,10 @@ order_route ← 基因分片 order_id    seller_order_index ← seller_id 分片
 | `buyer_order_index` | `buyer_id` | hash % 4 |
 | `seller_order_index` | `seller_id` | hash % 4 |
 
-基因发号：`OrderIdGenerator` 将 `hash(buyer_id) % 4` 嵌入 `order_id` 低位。
-
 ## 运行
 
 ```bash
+export JAVA_HOME=/path/to/java17
 cd john-sharding-jdbc
 mvn test
 mvn spring-boot:run
@@ -47,46 +46,39 @@ mvn spring-boot:run
 ## API 示例
 
 ```bash
-# 1. 下单（写 main + route，异步写索引）
+# 下单
 curl -X POST "http://localhost:8080/api/demo/orders?buyerId=10001&sellerId=20001&itemTitle=手机壳&amount=99"
 
-# 2. 查看基因路由
+# 基因路由解释
 curl "http://localhost:8080/api/demo/orders/{orderId}/routing"
 
-# 3. 买家列表（走 buyer 索引分片）
+# 买家 / 卖家列表
 curl "http://localhost:8080/api/demo/buyer/10001/orders"
-
-# 4. 卖家列表（走 seller 索引分片）
 curl "http://localhost:8080/api/demo/seller/20001/orders"
 
-# 5. 订单详情
+# 详情
 curl "http://localhost:8080/api/demo/orders/{orderId}?buyerId=10001"
 
-# 6. 归档到温（打标，索引仍在）
+# 归档温 → 冷
 curl -X POST "http://localhost:8080/api/demo/orders/{orderId}/archive/warm"
-
-# 7. 归档到冷（删 main/索引，写冷存，保留 route）
 curl -X POST "http://localhost:8080/api/demo/orders/{orderId}/archive/cold"
-
-# 8. 冷数据详情（靠 route → 冷存）
-curl "http://localhost:8080/api/demo/orders/{orderId}?buyerId=10001"
 ```
 
-## 目录说明
+## 核心类
 
-```text
-id/           基因发号与位段常量
-sharding/     ShardingSphere StandardShardingAlgorithm
-entity/       实体与 StorageTier
-mapper/       JDBC 仓储（逻辑表名）
-service/      写、查、归档、冷存、异步索引消费者
-controller/   Demo HTTP API
-config/       ShardingSphere 数据源与建表
-```
+| 包/类 | 作用 |
+|-------|------|
+| `id.OrderIdGenerator` | 基因发号 |
+| `id.OrderGeneConstants` | 位段与 slot 计算 |
+| `sharding.PhysicalDataSourceRegistry` | 物理库表路由 |
+| `service.OrderWriteService` | 只写 main + route |
+| `service.OrderIndexConsumer` | 异步写 buyer/seller 索引 |
+| `service.ArchiveService` | 热→温→冷 |
+| `service.ColdStorageService` | 模拟 OSS 冷存 |
 
-## 生产替换
+## 场景覆盖
 
-- H2 → MySQL 多实例，修改 `sharding.yaml` 中 `jdbcUrl`
-- 异步索引 → Canal / RocketMQ / Kafka 消费
-- 冷存 → OSS + Parquet，替换 `ColdStorageService`
-- 基因位宽 → 按实际分片数调整 `OrderGeneConstants`
+1. **基因法**：`order_id` 低位嵌入 `hash(buyer_id)%4`，详情/回调仅凭单号定位库表  
+2. **索引投影**：列表走 buyer/seller 窄表，异步维护  
+3. **路由表**：`order_route` 记录 tier 与冷存 URI，进冷后 main 删除仍可查详情  
+4. **冷热归档**：温打标、冷删索引+main、保留 route  

@@ -11,6 +11,8 @@ import com.example.order.mapper.BuyerOrderIndexRepository;
 import com.example.order.mapper.OrderMainRepository;
 import com.example.order.mapper.OrderRouteRepository;
 import com.example.order.mapper.SellerOrderIndexRepository;
+import com.example.order.sharding.PhysicalDataSourceRegistry;
+import com.example.order.sharding.ShardJdbcSupport;
 import lombok.RequiredArgsConstructor;
 import org.springframework.stereotype.Service;
 
@@ -29,6 +31,7 @@ public class OrderQueryService {
     private final OrderRouteRepository orderRouteRepository;
     private final ColdStorageService coldStorageService;
     private final OrderIdGenerator orderIdGenerator;
+    private final ShardJdbcSupport shardJdbcSupport;
 
     public List<BuyerOrderIndex> listBuyerOrders(long buyerId, String status, int limit) {
         return buyerOrderIndexRepository.listByCursor(buyerId, status, limit);
@@ -64,8 +67,11 @@ public class OrderQueryService {
 
         int gene = OrderGeneConstants.extractGene(orderId);
         result.put("gene", gene);
-        result.put("geneDb", "ds_order_" + OrderGeneConstants.toDbIndex(gene));
-        result.put("geneTable", "order_main_" + OrderGeneConstants.toTableIndex(gene));
+        PhysicalDataSourceRegistry.RoutedTarget mainTarget = shardJdbcSupport.explainOrder(orderId);
+        result.put("mainDataSource", mainTarget.dataSource().getClass().getSimpleName());
+        result.put("mainTable", mainTarget.tableName());
+        PhysicalDataSourceRegistry.RoutedTarget routeTarget = shardJdbcSupport.explainOrderRoute(orderId);
+        result.put("routeTable", routeTarget.tableName());
 
         orderRouteRepository.findByOrderId(orderId).ifPresent(route -> {
             result.put("routeTier", route.getStorageTier());

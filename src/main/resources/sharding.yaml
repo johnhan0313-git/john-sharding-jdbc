@@ -1,3 +1,9 @@
+# ShardingSphere 5.x 生产配置参考（Demo 运行时使用 PhysicalDataSourceRegistry 实现相同路由规则）
+mode:
+  type: Standalone
+  repository:
+    type: JDBC
+
 dataSources:
   ds_order_0:
     dataSourceClassName: com.zaxxer.hikari.HikariDataSource

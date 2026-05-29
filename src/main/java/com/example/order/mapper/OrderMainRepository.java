@@ -2,8 +2,8 @@ package com.example.order.mapper;
 
 import com.example.order.entity.OrderMain;
 import com.example.order.entity.StorageTier;
+import com.example.order.sharding.ShardJdbcSupport;
 import lombok.RequiredArgsConstructor;
-import org.springframework.jdbc.core.JdbcTemplate;
 import org.springframework.jdbc.core.RowMapper;
 import org.springframework.stereotype.Repository;
 
@@ -14,7 +14,7 @@ import java.util.Optional;
 @RequiredArgsConstructor
 public class OrderMainRepository {
 
-    private final JdbcTemplate jdbcTemplate;
+    private final ShardJdbcSupport jdbc;
 
     private static final RowMapper<OrderMain> ROW_MAPPER = (rs, rowNum) -> OrderMain.builder()
             .orderId(rs.getLong("order_id"))
@@ -31,8 +31,8 @@ public class OrderMainRepository {
             .build();
 
     public void insert(OrderMain order) {
-        jdbcTemplate.update("""
-                INSERT INTO order_main
+        jdbc.updateOrder(order.getOrderId(), """
+                INSERT INTO %s
                 (order_id, buyer_id, seller_id, status, amount, item_title, item_pic, detail_json,
                  storage_tier, create_time, update_time)
                 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
@@ -51,19 +51,18 @@ public class OrderMainRepository {
     }
 
     public Optional<OrderMain> findByOrderId(long orderId) {
-        return jdbcTemplate.query("""
+        return jdbc.queryOrder(orderId, ROW_MAPPER, """
                         SELECT order_id, buyer_id, seller_id, status, amount, item_title, item_pic, detail_json,
                                storage_tier, create_time, update_time
-                        FROM order_main
+                        FROM %s
                         WHERE order_id = ?
                         """,
-                ROW_MAPPER,
                 orderId).stream().findFirst();
     }
 
     public void updateTier(long orderId, StorageTier tier, String detailJson) {
-        jdbcTemplate.update("""
-                UPDATE order_main
+        jdbc.updateOrder(orderId, """
+                UPDATE %s
                 SET storage_tier = ?, detail_json = ?, update_time = CURRENT_TIMESTAMP
                 WHERE order_id = ?
                 """,
@@ -73,6 +72,6 @@ public class OrderMainRepository {
     }
 
     public void deleteByOrderId(long orderId) {
-        jdbcTemplate.update("DELETE FROM order_main WHERE order_id = ?", orderId);
+        jdbc.updateOrder(orderId, "DELETE FROM %s WHERE order_id = ?", orderId);
     }
 }
