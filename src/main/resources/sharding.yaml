@@ -1,0 +1,121 @@
+dataSources:
+  ds_order_0:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: org.h2.Driver
+    jdbcUrl: jdbc:h2:mem:ds_order_0;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+  ds_order_1:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: org.h2.Driver
+    jdbcUrl: jdbc:h2:mem:ds_order_1;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+
+  ds_buyer_0:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: org.h2.Driver
+    jdbcUrl: jdbc:h2:mem:ds_buyer_0;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+  ds_buyer_1:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: org.h2.Driver
+    jdbcUrl: jdbc:h2:mem:ds_buyer_1;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+
+  ds_seller_0:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: org.h2.Driver
+    jdbcUrl: jdbc:h2:mem:ds_seller_0;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+  ds_seller_1:
+    dataSourceClassName: com.zaxxer.hikari.HikariDataSource
+    driverClassName: org.h2.Driver
+    jdbcUrl: jdbc:h2:mem:ds_seller_1;MODE=MySQL;DB_CLOSE_DELAY=-1;DATABASE_TO_LOWER=TRUE
+    username: sa
+    password:
+
+rules:
+  - !SHARDING
+    tables:
+      order_main:
+        actualDataNodes: ds_order_${0..1}.order_main_${0..1}
+        databaseStrategy:
+          standard:
+            shardingColumn: order_id
+            shardingAlgorithmName: order-gene-db
+        tableStrategy:
+          standard:
+            shardingColumn: order_id
+            shardingAlgorithmName: order-gene-table
+
+      order_route:
+        actualDataNodes: ds_order_${0..1}.order_route_${0..1}
+        databaseStrategy:
+          standard:
+            shardingColumn: order_id
+            shardingAlgorithmName: order-gene-db
+        tableStrategy:
+          standard:
+            shardingColumn: order_id
+            shardingAlgorithmName: order-gene-table
+
+      buyer_order_index:
+        actualDataNodes: ds_buyer_${0..1}.buyer_order_index_${0..1}
+        databaseStrategy:
+          standard:
+            shardingColumn: buyer_id
+            shardingAlgorithmName: buyer-db
+        tableStrategy:
+          standard:
+            shardingColumn: buyer_id
+            shardingAlgorithmName: buyer-table
+
+      seller_order_index:
+        actualDataNodes: ds_seller_${0..1}.seller_order_index_${0..1}
+        databaseStrategy:
+          standard:
+            shardingColumn: seller_id
+            shardingAlgorithmName: seller-db
+        tableStrategy:
+          standard:
+            shardingColumn: seller_id
+            shardingAlgorithmName: seller-table
+
+    shardingAlgorithms:
+      order-gene-db:
+        type: CLASS_BASED
+        props:
+          strategy: STANDARD
+          algorithmClassName: com.example.order.sharding.OrderGeneDbShardingAlgorithm
+      order-gene-table:
+        type: CLASS_BASED
+        props:
+          strategy: STANDARD
+          algorithmClassName: com.example.order.sharding.OrderGeneTableShardingAlgorithm
+      buyer-db:
+        type: CLASS_BASED
+        props:
+          strategy: STANDARD
+          algorithmClassName: com.example.order.sharding.BuyerDbShardingAlgorithm
+      buyer-table:
+        type: CLASS_BASED
+        props:
+          strategy: STANDARD
+          algorithmClassName: com.example.order.sharding.BuyerTableShardingAlgorithm
+      seller-db:
+        type: CLASS_BASED
+        props:
+          strategy: STANDARD
+          algorithmClassName: com.example.order.sharding.SellerDbShardingAlgorithm
+      seller-table:
+        type: CLASS_BASED
+        props:
+          strategy: STANDARD
+          algorithmClassName: com.example.order.sharding.SellerTableShardingAlgorithm
+
+props:
+  sql-show: true
